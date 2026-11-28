@@ -33,10 +33,11 @@ const initials = (s) => s.replace(/[^a-z0-9]/gi, '').slice(0, 2).toUpperCase();
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 state.month = thisMonth();
 
-function toast(msg, isErr) {
+function toast(msg, isErr, action) {
   const t = document.getElementById('toast');
   t.textContent = msg; t.className = 'toast' + (isErr ? ' err' : ''); t.hidden = false;
-  clearTimeout(toast._t); toast._t = setTimeout(() => (t.hidden = true), isErr ? 6000 : 2600);
+  if (action) { const b = document.createElement('button'); b.className = 'linkbtn'; b.textContent = action.label; b.onclick = () => { t.hidden = true; action.run(); }; t.appendChild(b); }
+  clearTimeout(toast._t); toast._t = setTimeout(() => (t.hidden = true), isErr ? 6000 : action ? 8000 : 2600);
 }
 
 const ICONS = {
@@ -49,6 +50,11 @@ const ICONS = {
   setup: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
   refresh: '<path d="M21 12a9 9 0 1 1-2.6-6.4M21 4v5h-5"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+  alert: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v5M12 16.2v.1"/>',
+  movein: '<path d="M12 4v12M7 11l5 5 5-5M5 20h14"/>',
+  moveout: '<path d="M12 20V8M7 13l5-5 5 5M5 4h14"/>',
   logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',
 };
 const LOGO = '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M6 27V12.5L16 6l10 6.5V27" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><path d="M10.5 27v-6.5h11V27M10.5 23h11" fill="none" stroke="#e2b65c" stroke-width="2.2" stroke-linejoin="round"/><circle cx="16" cy="14.5" r="2" fill="#e2b65c"/></svg>';
@@ -270,7 +276,7 @@ const dataTable = (heads, rows) => `<details class="tbl"><summary>View as table<
 const legend = (items) => `<div class="legend">${items.map(([c, l]) => `<span><i style="background:${c}"></i>${l}</span>`).join('')}</div>`;
 
 // ---------- shell ----------
-const TABS = [['dashboard', 'Dashboard'], ['rooms', 'Rooms & Beds'], ['residents', 'Residents'], ['rent', 'Rent Collection'], ['expenses', 'Expenses'], ['data', 'Import / Export'], ['setup', 'Setup']];
+const TABS = [['dashboard', 'Dashboard', 'Home'], ['rooms', 'Rooms & Beds', 'Rooms'], ['residents', 'Residents', 'People'], ['rent', 'Rent Collection', 'Rent'], ['expenses', 'Expenses', 'Spending'], ['data', 'Import / Export', 'Excel'], ['setup', 'Setup', 'Setup']];
 function render() {
   killCharts();
   const a = state.auth, multi = state.meta.hostels.length > 1;
@@ -279,9 +285,10 @@ function render() {
     <div class="shell">
       <aside class="side">
         <div class="logo"><div class="logo-mark">${LOGO}</div><div class="logo-text">${esc(state.hostel === ALL ? 'All hostels' : hostelName(state.hostel))}<span>Hostel management</span></div></div>
-        <nav class="nav">${TABS.map(([k, l]) => { const n = k === 'rent' ? selectedIds().reduce((s, id) => s + rentRoll(id, thisMonth()).filter((r) => r.balance > 0).length, 0) : 0; return `<button data-tab="${k}" class="${state.tab === k ? 'active' : ''}">${icon(k)}${l}${n ? `<span class="count" title="${n} not fully paid this month">${n}</span>` : ''}</button>`; }).join('')}</nav>
+        <nav class="nav">${TABS.map(([k, l, sh]) => { const n = k === 'rent' ? selectedIds().reduce((s, id) => s + rentRoll(id, thisMonth()).filter((r) => r.balance > 0).length, 0) : 0; return `<button data-tab="${k}" class="${state.tab === k ? 'active' : ''}" ${state.tab === k ? 'aria-current="page"' : ''}>${icon(k)}<span class="long">${l}</span><span class="short">${sh}</span>${n ? `<span class="count" title="${n} not fully paid this month">${n}</span>` : ''}</button>`; }).join('')}</nav>
         <div class="side-foot">
           <div class="user"><div class="avatar">${esc(initials(a.username))}</div><div><b>${esc(a.username)}</b><div class="small muted">${cap(a.role)}${a.canWrite ? '' : ' · view only'}</div></div></div>
+          <button class="btn sm" id="logout2">${icon('logout')}Sign out</button>
         </div>
       </aside>
       <div class="content">
@@ -290,7 +297,7 @@ function render() {
           <div class="top-actions">
             ${multi ? `<select id="hostelSel" style="width:auto"><option value="${ALL}">All hostels (combined)</option>${state.meta.hostels.map((h) => `<option value="${esc(h.id)}">${esc(h.name)}</option>`).join('')}</select>` : ''}
             <button class="btn" id="refresh" title="Load the latest data">${icon('refresh')}Refresh</button>
-            <button class="btn" id="logout" title="Sign out">${icon('logout')}<span>Sign out</span></button>
+            <button class="btn mobile-only" id="logout" title="Sign out" aria-label="Sign out">${icon('logout')}<span>Sign out</span></button>
           </div>
         </div>
         ${a.demo ? '<div class="demo-bar">Sample data — nothing here is real and nothing is saved. Try anything. <button class="linkbtn" id="exitDemo">Exit sample</button></div>' : ''}
@@ -300,7 +307,7 @@ function render() {
   const sel = document.getElementById('hostelSel');
   if (sel) { sel.value = state.hostel; sel.onchange = (e) => { state.hostel = e.target.value; render(); }; }
   document.getElementById('refresh').onclick = async () => { await boot(); toast('Up to date'); };
-  document.getElementById('logout').onclick = logout;
+  document.getElementById('logout').onclick = logout; document.getElementById('logout2').onclick = logout;
   const ed = document.getElementById('exitDemo'); if (ed) ed.onclick = () => location.reload();
   document.querySelectorAll('.nav button').forEach((b) => (b.onclick = () => { state.tab = b.dataset.tab; render(); window.scrollTo(0, 0); }));
   const main = document.getElementById('main');
@@ -327,8 +334,7 @@ function renderDashboard(main) {
   const occ = months.map((m) => { const o = ids.reduce((s, id) => s + occupiedIn(id, m), 0); return t.beds ? Math.min(100, Math.round((o / t.beds) * 100)) : 0; });
   const prevExp = exp[exp.length - 2] || 0;
   const expDelta = prevExp ? Math.round(((t.expenses - prevExp) / prevExp) * 100) : null;
-  const margin = t.rent ? Math.round((t.net / t.rent) * 100) : 0;
-  const cats = Object.entries(t.byCat).sort((a, b) => b[1] - a[1]);
+    const cats = Object.entries(t.byCat).sort((a, b) => b[1] - a[1]);
   const ink = css('--ink'), ink2 = css('--ink-2'), empty = css('--empty'), blue = css('--accent'), surface = css('--card');
 
   main.innerHTML = `
@@ -336,23 +342,15 @@ function renderDashboard(main) {
     <div class="stack">
       ${state.month === thisMonth() && t.unpaidCount ? `<div class="alert"><div><b>${t.unpaidCount} resident${t.unpaidCount === 1 ? ' has' : 's have'} not fully paid rent</b> · ${money(t.pending)} still to collect for ${monthLabel(state.month, true)}</div><button class="btn sm primary" data-go="rent">See who</button></div>` : ''}
       <div class="kpis">
-        <div class="card kpi"><div class="k-label">Occupancy</div><div class="k-value">${t.pct}%</div><div class="k-foot">${t.occupied} of ${t.beds} beds booked</div><div class="meter"><i style="width:${t.pct}%"></i></div></div>
-        <div class="card kpi"><div class="k-label">Available beds</div><div class="k-value">${t.available}</div><div class="k-foot">${t.emptyRooms} empty room${t.emptyRooms === 1 ? '' : 's'} · ${t.fullRooms} full</div></div>
-        <div class="card kpi"><div class="k-label">Monthly rent roll</div><div class="k-value">${money(t.rent)}</div><div class="k-foot">Avg ${money(t.avg)} per resident</div></div>
-        <div class="card kpi"><div class="k-label">Net this month <span class="badge ${t.net >= 0 ? 'good' : 'bad'}">${t.net >= 0 ? '▲' : '▼'} ${margin}% margin</span></div><div class="k-value">${money(t.net)}</div><div class="k-foot">Rent − ${money(t.expenses)} expenses</div></div>
-      </div>
-      <div class="minis">
-        <div class="card mini"><div class="k-label">Residents</div><div class="k-value">${t.occupied}</div></div>
-        <div class="card mini"><div class="k-label">Rent collected</div><div class="k-value">${money(t.collected)}</div></div>
-        <div class="card mini"><div class="k-label">Rent pending</div><div class="k-value" style="${t.pending > 0 ? 'color:var(--bad)' : ''}">${money(t.pending)}</div></div>
-        <div class="card mini"><div class="k-label">Expenses</div><div class="k-value">${money(t.expenses)}</div></div>
-        <div class="card mini"><div class="k-label">vs last month</div><div class="k-value">${expDelta === null ? '—' : (expDelta > 0 ? '+' : '') + expDelta + '%'}</div></div>
-        <div class="card mini"><div class="k-label">Lost to empty beds</div><div class="k-value">${money(t.lost)}</div></div>
+        <div class="card kpi"><div class="k-label">Rent collected</div><div class="k-value">${money(t.collected)}</div><div class="k-foot">of <b>${money(t.rent)}</b> monthly rent</div><div class="meter"><i style="width:${t.rent ? Math.min(100, Math.round((t.collected / t.rent) * 100)) : 0}%"></i></div></div>
+        <div class="card kpi"><div class="k-label">Still to collect</div><div class="k-value" style="${t.pending > 0 ? 'color:var(--bad)' : 'color:var(--good)'}">${money(t.pending)}</div><div class="k-foot">${t.unpaidCount ? `${t.unpaidCount} resident${t.unpaidCount === 1 ? '' : 's'} owe rent` : 'Everyone has paid'}</div></div>
+        <div class="card kpi"><div class="k-label">Empty beds</div><div class="k-value">${t.available} <span class="small muted" style="font-weight:500">of ${t.beds}</span></div><div class="k-foot">${t.pct}% full${t.available ? ` · about <b>${money(t.lost)}</b> a month unearned` : ''}</div><div class="meter"><i style="width:${t.pct}%"></i></div></div>
+        <div class="card kpi"><div class="k-label">Profit this month</div><div class="k-value" style="${t.net < 0 ? 'color:var(--bad)' : ''}">${money(t.net)}</div><div class="k-foot">Rent ${money(t.rent)} − spending ${money(t.expenses)}${expDelta === null ? '' : ` (${expDelta > 0 ? '+' : ''}${expDelta}% vs last month)`}</div></div>
       </div>
       <div class="grid-2">
-        <div class="card"><div class="card-h"><h3>Rent vs expenses <span class="sub">· last 12 months</span></h3>${legend([[ink, 'Rent'], [ink2, 'Expenses'], [blue, 'Net']])}</div>
+        <div class="card"><div class="card-h"><h3>Rent and spending <span class="sub">· last 12 months</span></h3>${legend([[ink, 'Rent'], [ink2, 'Spending'], [blue, 'Profit']])}</div>
           <div class="chartbox"><canvas id="cTrend"></canvas></div>
-          ${dataTable(['Month', 'Rent', 'Expenses', 'Net'], months.map((m, i) => [monthLabel(m), money(inc[i]), money(exp[i]), money(net[i])]))}</div>
+          ${dataTable(['Month', 'Rent', 'Spending', 'Profit'], months.map((m, i) => [monthLabel(m), money(inc[i]), money(exp[i]), money(net[i])]))}</div>
         <div class="card"><div class="card-h"><h3>Bed status</h3>${legend([[ink, 'Booked'], [empty, 'Available']])}</div>
           <div class="chartbox donut-wrap"><canvas id="cBeds"></canvas><div class="donut-center"><div><b>${t.pct}%</b><span>occupied</span></div></div></div>
           ${dataTable(['Status', 'Beds'], [['Booked', t.occupied], ['Available', t.available]])}</div>
@@ -361,7 +359,7 @@ function renderDashboard(main) {
         <div class="card"><div class="card-h"><h3>Occupancy trend</h3><span class="sub">% of beds booked</span></div><div class="chartbox sm"><canvas id="cOccTrend"></canvas></div>
           ${dataTable(['Month', 'Occupancy'], months.map((m, i) => [monthLabel(m), occ[i] + '%']))}</div>
         <div class="card"><div class="card-h"><h3>${multi ? 'Occupancy by hostel' : 'Occupancy by floor'}</h3>${legend([[ink, 'Booked'], [empty, 'Free']])}</div><div class="chartbox sm"><canvas id="cFloors"></canvas></div><div id="floorsTbl"></div></div>
-        <div class="card"><div class="card-h"><h3>Expenses by category</h3><span class="sub">${monthLabel(state.month)}</span></div>
+        <div class="card"><div class="card-h"><h3>Spending by category</h3><span class="sub">${monthLabel(state.month)}</span></div>
           <div class="chartbox sm">${cats.length ? '<canvas id="cCats"></canvas>' : '<div class="empty">No expenses recorded this month.</div>'}</div>
           ${dataTable(['Category', 'Amount'], cats.map((c) => [c[0], money(c[1])]))}</div>
       </div>
@@ -383,8 +381,8 @@ function renderDashboard(main) {
 
   mkChart('cTrend', { type: 'bar', data: { labels: months.map((m) => monthLabel(m)), datasets: [
     { label: 'Rent', data: inc, backgroundColor: ink, ...bar, order: 2 },
-    { label: 'Expenses', data: exp, backgroundColor: ink2, ...bar, order: 2 },
-    { type: 'line', label: 'Net', data: net, borderColor: blue, backgroundColor: blue, borderWidth: 2, pointRadius: 3.5, pointHoverRadius: 5, pointBorderColor: surface, pointBorderWidth: 2, tension: 0, order: 1 }] },
+    { label: 'Spending', data: exp, backgroundColor: ink2, ...bar, order: 2 },
+    { type: 'line', label: 'Profit', data: net, borderColor: blue, backgroundColor: blue, borderWidth: 2, pointRadius: 3.5, pointHoverRadius: 5, pointBorderColor: surface, pointBorderWidth: 2, tension: 0, order: 1 }] },
     options: { interaction: { mode: 'index', intersect: false }, scales: { x: noGrid, y: yAxis }, plugins: { tooltip: money_tip } } });
 
   mkChart('cBeds', { type: 'doughnut', data: { labels: ['Booked', 'Available'], datasets: [{ data: [t.occupied, t.available], backgroundColor: [ink, empty], borderColor: surface, borderWidth: 3, hoverOffset: 4 }] },
@@ -428,7 +426,7 @@ function activityList(ids) {
   });
   ev.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
   if (!ev.length) return '<div class="empty">No activity yet.</div>';
-  return `<div class="list">${ev.slice(0, 7).map((e) => `<div class="li"><div class="li-main"><span class="ico ${e.in ? 'in' : 'out'}">${e.in ? '↓' : '↑'}</span><div><b>${esc(e.name)}</b> <span class="muted">${e.in ? 'moved in' : 'moved out'}</span><div class="small muted">${esc(e.where)}</div></div></div><span class="small muted">${fmtDate(e.date)}</span></div>`).join('')}</div>`;
+  return `<div class="list">${ev.slice(0, 7).map((e) => `<div class="li"><div class="li-main"><span class="ico ${e.in ? 'in' : 'out'}">${icon(e.in ? 'movein' : 'moveout')}</span><div><b>${esc(e.name)}</b> <span class="muted">${e.in ? 'moved in' : 'moved out'}</span><div class="small muted">${esc(e.where)}</div></div></div><span class="small muted">${fmtDate(e.date)}</span></div>`).join('')}</div>`;
 }
 function vacantList(ids) {
   const rows = [];
@@ -647,7 +645,8 @@ function renderResidents(main) {
 }
 
 // ---------- Rent Collection ----------
-const STATUS = { paid: ['Paid', 'good'], advance: ['Advance', 'good'], partial: ['Partial', 'warn'], unpaid: ['Unpaid', 'bad'] };
+const STATUS = { paid: ['Paid', 'good', 'check'], advance: ['Paid ahead', 'good', 'check'], partial: ['Part paid', 'warn', 'clock'], unpaid: ['Not paid', 'bad', 'alert'] };
+const statusBadge = (st) => `<span class="badge ${STATUS[st][1]}">${icon(STATUS[st][2])}${STATUS[st][0]}</span>`;
 function renderRent(main) {
   const ids = selectedIds(), multi = ids.length > 1, month = state.month, w = W() && !multi;
   const rows = ids.flatMap((id) => rentRoll(id, month).map((r) => ({ ...r, hostel: hostelName(id) })));
@@ -666,34 +665,33 @@ function renderRent(main) {
       <div class="card" style="padding-top:.8rem;padding-bottom:.4rem">
         <div class="card-h"><div class="seg">${[['all', 'All'], ['owing', 'Owing'], ['paid', 'Paid']].map(([k, l]) => `<button data-rf="${k}" class="${filt === k ? 'on' : ''}">${l}</button>`).join('')}</div>
           <input id="rentSearch" placeholder="Search name, room…" value="${esc(state.search)}" style="width:220px"></div>
-        <div class="tablewrap"><table id="rentTable"></table></div></div>
-      <p class="small faint">Rent is due every month from the move-in month (tracking started ${monthLabel(rows.length ? state.data[rows[0].h].rentStart : thisMonth(), true)}; change this in Setup). "Earlier balance" is what was still unpaid before this month (negative means paid in advance). Payments are matched to the person, so moving rooms does not lose their history.</p>
+        <div class="tablewrap"><table id="rentTable" class="cards"></table></div></div>
+      <p class="small faint">Rent is due every month from the move-in month (tracking started ${monthLabel(rows.length ? state.data[rows[0].h].rentStart : thisMonth(), true)}; change this in Setup). "Owed from before" is rent from earlier months that is still unpaid. Payments are matched to the person, so moving rooms does not lose their history.</p>
     </div>`;
   bindMonth();
   const draw = () => {
     const q = state.search.toLowerCase();
     const list = rows.filter((r) => (filt === 'all' || (filt === 'owing' ? r.balance > 0 : r.balance <= 0)) && (!q || [r.name, r.room, r.bed, r.phone, r.cnic, r.hostel].join(' ').toLowerCase().includes(q)));
-    document.getElementById('rentTable').innerHTML = `<thead><tr>${multi ? '<th>Hostel</th>' : ''}<th>Room · Bed</th><th>Resident</th><th class="num">Rent</th><th class="num">Earlier balance</th><th class="num">Paid this month</th><th class="num">Balance now</th><th>Status</th>${w ? '<th class="num">Received now <span class="hint">type & Enter</span></th>' : ''}</tr></thead><tbody>` +
-      (list.map((r) => `<tr class="clickable" data-rid="${esc(r.rid)}" data-h="${esc(r.h)}">${multi ? `<td>${esc(r.hostel)}</td>` : ''}<td><b>${esc(r.room)}</b> · ${esc(r.bed)}</td>
-        <td><b>${esc(r.name)}</b>${r.current ? '' : ' <span class="badge">moved out</span>'}<div class="small muted">${esc(r.phone || '')}</div></td>
-        <td class="num">${money(r.fee)}</td><td class="num">${r.prev ? money(r.prev) : '—'}</td><td class="num">${r.paidNow ? money(r.paidNow) : '—'}</td>
-        <td class="num"><b style="${r.balance > 0 ? 'color:var(--bad)' : ''}">${money(r.balance)}</b></td><td><span class="badge ${STATUS[r.status][1]}">${STATUS[r.status][0]}</span></td>
-        ${w ? `<td class="num quick"><form class="qpay" data-q="${esc(r.rid)}"><input name="amt" type="number" min="1" step="1" inputmode="numeric" placeholder="${r.balance > 0 ? r.balance : 'Amount'}" aria-label="Amount received from ${esc(r.name)}"><button class="btn sm primary" title="Save (or press Enter)">✓</button></form><button type="button" class="linkbtn" data-pay="${esc(r.rid)}">more…</button></td>` : ''}</tr>`).join('')
+    document.getElementById('rentTable').innerHTML = `<thead><tr>${multi ? '<th>Hostel</th>' : ''}<th>Resident</th><th class="num">Monthly rent</th><th class="num">Owed from before</th><th class="num">Paid this month</th><th class="num">Still owes</th><th>Status</th>${w ? '<th class="num">Receive rent</th>' : ''}</tr></thead><tbody>` +
+      (list.map((r) => `<tr class="clickable" data-rid="${esc(r.rid)}" data-h="${esc(r.h)}">${multi ? `<td data-l="Hostel">${esc(r.hostel)}</td>` : ''}        <td><b>${esc(r.name)}</b>${r.current ? '' : ' <span class="badge">moved out</span>'}<div class="small muted">Room ${esc(r.room)} · bed ${esc(r.bed)}${r.phone ? ' · ' + esc(r.phone) : ''}</div></td>
+        <td class="num" data-l="Monthly rent">${money(r.fee)}</td><td class="num" data-l="Owed from before">${r.prev ? money(r.prev) : '—'}</td><td class="num" data-l="Paid this month">${r.paidNow ? money(r.paidNow) : '—'}</td>
+        <td class="num" data-l="Still owes"><b style="${r.balance > 0 ? 'color:var(--bad)' : ''}">${money(Math.max(0, r.balance))}</b></td><td style="grid-row:1;grid-column:2">${statusBadge(r.status)}</td>
+        ${w ? `<td class="num quick">${r.balance > 0 ? `<button type="button" class="btn sm good paid-full" data-full="${esc(r.rid)}">${icon('check')}Record ${money(r.balance)}</button>` : ''}<button type="button" class="linkbtn" data-pay="${esc(r.rid)}">${r.balance > 0 ? 'Other amount…' : 'Add payment…'}</button></td>` : ''}</tr>`).join('')
        || `<tr><td colspan="9" class="empty">${rows.length ? 'No matches.' : 'Nobody owed rent in this month.'}</td></tr>`) +
-      (list.length ? `<tr class="total">${multi ? '<td></td>' : ''}<td colspan="2">Total</td><td class="num">${money(list.reduce((s, r) => s + r.fee, 0))}</td><td class="num">${money(list.reduce((s, r) => s + r.prev, 0))}</td><td class="num">${money(list.reduce((s, r) => s + r.paidNow, 0))}</td><td class="num">${money(list.reduce((s, r) => s + r.balance, 0))}</td><td></td>${w ? '<td></td>' : ''}</tr>` : '') + '</tbody>';
+      (list.length ? `<tr class="total">${multi ? '<td></td>' : ''}<td>Total</td><td class="num">${money(list.reduce((s, r) => s + r.fee, 0))}</td><td class="num">${money(list.reduce((s, r) => s + r.prev, 0))}</td><td class="num">${money(list.reduce((s, r) => s + r.paidNow, 0))}</td><td class="num">${money(list.reduce((s, r) => s + Math.max(0, r.balance), 0))}</td><td></td>${w ? '<td></td>' : ''}</tr>` : '') + '</tbody>';
     main.querySelectorAll('[data-pay]').forEach((b) => (b.onclick = (e) => { e.stopPropagation(); payDialog(rows.find((r) => r.rid === b.dataset.pay)); }));
     main.querySelectorAll('tr[data-rid]').forEach((tr) => (tr.onclick = (e) => { if (e.target.closest('.quick')) return; historyDialog(rows.find((r) => r.rid === tr.dataset.rid)); }));
-    main.querySelectorAll('.qpay').forEach((f, i, all) => (f.onsubmit = async (e) => {
-      e.preventDefault();
-      const r = rows.find((x) => x.rid === f.dataset.q), amt = Number(f.amt.value || 0);
-      if (!(amt > 0)) { f.amt.focus(); return toast('Type the amount received, then press Enter', true); }
+    const record = async (r, amt) => {
       const d = state.data[r.h], p = { id: uid(), rid: r.rid, name: r.name, room: r.room, bed: r.bed, month: state.month, date: state.month === thisMonth() ? today() : state.month + '-28', amount: amt, method: 'Cash', note: '', by: state.auth.username };
-      f.querySelectorAll('input,button').forEach((x) => (x.disabled = true));
       d.payments.push(p);
-      try { await saveHostel(r.h, `Rent received: ${r.name} ${money(amt)} for ${p.month}`); } catch { d.payments = d.payments.filter((x) => x !== p); f.querySelectorAll('input,button').forEach((x) => (x.disabled = false)); return; }
-      const next = all[i + 1] && all[i + 1].dataset.q; state.focusRid = next; render();
-    }));
-    if (state.focusRid) { const nf = main.querySelector(`.qpay[data-q="${CSS.escape(state.focusRid)}"] input`); if (nf) nf.focus(); state.focusRid = null; }
+      try { await saveHostel(r.h, `Rent received: ${r.name} ${money(amt)} for ${p.month}`); } catch { d.payments = d.payments.filter((x) => x !== p); render(); return; }
+      render();
+      toast(`${money(amt)} recorded for ${r.name}`, false, { label: 'Undo', run: async () => {
+        d.payments = d.payments.filter((x) => x.id !== p.id);
+        try { await saveHostel(r.h, `Undo rent payment of ${r.name}`); } catch { /* shown */ } render();
+      } });
+    };
+    main.querySelectorAll('[data-full]').forEach((b) => (b.onclick = (e) => { e.stopPropagation(); const r = rows.find((x) => x.rid === b.dataset.full); b.disabled = true; record(r, r.balance); }));
   };
   draw();
   document.getElementById('rentSearch').oninput = (e) => { state.search = e.target.value; draw(); };
@@ -722,7 +720,7 @@ function historyDialog(r) {
   const pays = d.payments.filter((p) => p.rid === r.rid).sort((a, b) => b.date.localeCompare(a.date));
   let run = 0; const ledger = months.map((m) => { const paid = pays.filter((p) => p.month === m).reduce((s, p) => s + Number(p.amount), 0); run += r.fee - paid; return [m, paid, run]; }).reverse();
   modal(`<h3>${esc(r.name)}</h3><p class="small muted">Room ${esc(r.room)} · Bed ${esc(r.bed)} · since ${fmtDate(r.from)}${r.to ? ' · moved out ' + fmtDate(r.to) : ''}</p>
-    <div class="tablewrap"><table><thead><tr><th>Month</th><th class="num">Rent</th><th class="num">Paid</th><th class="num">Owes after</th></tr></thead><tbody>
+    <div class="tablewrap"><table><thead><tr><th>Month</th><th class="num">Rent</th><th class="num">Paid</th><th class="num">Still owes</th></tr></thead><tbody>
     ${ledger.map(([m, paid, bal]) => `<tr><td>${monthLabel(m, true)}</td><td class="num">${money(r.fee)}</td><td class="num">${paid ? money(paid) : '—'}</td><td class="num" style="${bal > 0 ? 'color:var(--bad)' : ''}">${money(bal)}</td></tr>`).join('')}</tbody></table></div>
     <h3 style="margin-top:1rem">Payments</h3>
     <div class="tablewrap"><table><tbody>${pays.map((p) => `<tr><td>${fmtDate(p.date)}<div class="small muted">for ${monthLabel(p.month)} · ${esc(p.method || '')}${p.note ? ' · ' + esc(p.note) : ''}</div></td><td class="num">${money(p.amount)}</td>${w ? `<td class="num"><button type="button" class="btn sm danger" data-delpay="${p.id}">Delete</button></td>` : ''}</tr>`).join('') || '<tr><td class="muted">No payments recorded.</td></tr>'}</tbody></table></div>
